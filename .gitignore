@@ -12,6 +12,7 @@ kaggle.json
 artifacts/
 plantdoc/
 plantdoc_unknow/
+plantdoc_external_test/
 .env
 *.log
 .sesskey
