@@ -3,10 +3,18 @@ from fasthtml.common import *
 
 DISPLAY_NAMES = {
     "healthy": "Daun sehat",
-    "early": "Hawar awal",
-    "late": "Hawar lanjut",
-    "mold": "Kapang daun",
-    "unknown": "Di luar empat kelas target (Unknown)",
+    "early": "Bercak kering (Early blight)",
+    "late": "Busuk daun (Late blight)",
+    "mold": "Jamur daun (Leaf mold)",
+    "unknown": "Di luar cakupan (Unknown)",
+}
+
+CLASS_DESCRIPTIONS = {
+    "healthy": "Tidak tampak gejala penyakit yang dikenali model pada foto ini.",
+    "early": "Bercak cokelat tua atau hitam, sering berbentuk lingkaran berlapis; biasanya mulai terlihat pada daun yang lebih tua.",
+    "late": "Bercak gelap tidak beraturan yang dapat tampak basah dan meluas cepat, terutama saat udara lembap.",
+    "mold": "Bagian atas daun dapat tampak kekuningan; sisi bawahnya bisa ditumbuhi lapisan jamur zaitun atau keabu-abuan.",
+    "unknown": "Foto tidak paling cocok dengan empat kondisi daun tomat yang dikenali. Ini bukan nama penyakit tertentu.",
 }
 
 
@@ -61,8 +69,8 @@ def result_section(result: dict | None, error: str | None):
                 ),
                 Div(
                     Div(
-                        H3("Di luar kelas target"),
-                        P(result["top_name"], cls="result-subtitle"),
+                        H3(DISPLAY_NAMES.get("unknown")),
+                        P(CLASS_DESCRIPTIONS["unknown"], cls="result-subtitle"),
                     ),
                     Div(
                         P(Strong("Skor kelas Unknown"), cls="confidence-label"),
@@ -112,7 +120,7 @@ def result_section(result: dict | None, error: str | None):
             Div(
                 Div(
                     H3(DISPLAY_NAMES.get(result["top_key"], result["top_name"])),
-                    P(result["top_name"], cls="result-subtitle"),
+                    P(CLASS_DESCRIPTIONS.get(result["top_key"], ""), cls="result-subtitle"),
                 ),
                 Div(
                     P(Strong("Skor prediksi"), cls="confidence-label"),
@@ -220,6 +228,15 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                     Form(
                         Div(
                             Label("Foto daun", For="leaf-photo"),
+                            Label(
+                                Div(
+                                    Span("Pilih atau jatuhkan foto daun tomat di sini", cls="upload-title"),
+                                    Span("Satu foto untuk setiap analisis · JPG, PNG, atau WEBP", cls="upload-hint"),
+                                ),
+                                For="leaf-photo",
+                                cls="upload-dropzone",
+                                id="upload-dropzone",
+                            ),
                             Input(
                                 type="file",
                                 name="file",
@@ -227,12 +244,24 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                                 accept=".jpg,.jpeg,.png,.webp",
                                 aria_describedby="file-help",
                                 required=True,
+                                cls="visually-hidden",
                             ),
-                            P("JPG, PNG, atau WEBP.", id="file-help", cls="field-help"),
+                            Div(
+                                Img(src="", alt="Pratinjau foto daun", id="photo-preview", cls="photo-preview"),
+                                Div(
+                                    P("", id="selected-filename", cls="selected-filename"),
+                                    Button("Ganti foto", type="button", id="clear-photo", cls="text-button"),
+                                    cls="preview-meta",
+                                ),
+                                id="preview-panel",
+                                cls="preview-panel",
+                                hidden=True,
+                            ),
+                            P("Pilih satu daun utama dan pastikan permukaannya terlihat jelas.", id="file-help", cls="field-help"),
                             cls="field",
                         ),
                         Button(
-                            Span("Analisis foto"),
+                            Span("Analisis foto", id="analyze-label"),
                             Svg(
                                 Path(
                                     d="M5 12h14m-5-5 5 5-5 5",
@@ -246,13 +275,18 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                                 cls="button-icon",
                                 aria_hidden="true",
                             ),
+                            Span("", cls="button-spinner", id="analyze-spinner", aria_hidden="true", hidden=True),
                             type="submit",
                             cls="primary-button",
+                            id="analyze-button",
+                            disabled=True,
                         ),
                         action="/analyze",
                         method="post",
                         enctype="multipart/form-data",
+                        id="analyze-form",
                     ),
+                    P("", id="analysis-status", cls="analysis-status", role="status", aria_live="polite"),
                     P(
                         "Foto diproses oleh model lokal dan tidak disimpan aplikasi.",
                         cls="privacy-note",
@@ -262,20 +296,35 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                 Aside(
                     H2("Agar hasil lebih stabil"),
                     Ul(
-                        Li(Strong("Satu daun per foto"), P("Jangan sertakan daun lain di dalam frame.")),
+                        Li(Strong("Satu daun utama"), P("Model menilai seluruh foto, bukan memotong atau menghitung daun otomatis.")),
                         Li(Strong("Fokus tajam"), P("Detail permukaan daun harus terlihat.")),
                         Li(Strong("Cahaya merata"), P("Hindari bayangan kuat dan cahaya dari belakang.")),
                         cls="tip-list",
                     ),
                     Hr(),
-                    H3("Label keluaran model"),
-                    Ul(*(Li(DISPLAY_NAMES.get(key, key)) for key in class_keys), cls="class-list"),
+                    H3("Arti hasil model"),
+                    P(
+                        "Early blight dan late blight adalah dua penyakit berbeda, "
+                        "bukan urutan tahap awal dan tahap lanjut.",
+                        cls="class-guide-intro",
+                    ),
+                    Ul(
+                        *(
+                            Li(
+                                Strong(DISPLAY_NAMES.get(key, key)),
+                                P(CLASS_DESCRIPTIONS.get(key, "")),
+                                cls="class-guide-item",
+                            )
+                            for key in class_keys
+                        ),
+                        cls="class-list",
+                    ),
                     P(scope_message, cls="scope-note"),
                     cls="guidance",
                 ),
                 cls="workspace",
             ),
-            result_section(result, error),
+            Div(result_section(result, error), id="results-region"),
             cls="container",
             lang="id",
         ),
@@ -286,4 +335,108 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
             ),
             cls="container disclaimer",
         ),
+        Script("""
+        (() => {
+          const input = document.getElementById('leaf-photo');
+          const form = document.getElementById('analyze-form');
+          const previewPanel = document.getElementById('preview-panel');
+          const preview = document.getElementById('photo-preview');
+          const filename = document.getElementById('selected-filename');
+          const clearButton = document.getElementById('clear-photo');
+          const analyzeButton = document.getElementById('analyze-button');
+          const analyzeLabel = document.getElementById('analyze-label');
+          const spinner = document.getElementById('analyze-spinner');
+          const status = document.getElementById('analysis-status');
+          const results = document.getElementById('results-region');
+          let previewUrl = null;
+
+          const clearResults = () => { results.replaceChildren(); };
+          const showFile = (file) => {
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = URL.createObjectURL(file);
+            preview.src = previewUrl;
+            filename.textContent = file.name;
+            previewPanel.hidden = false;
+            analyzeButton.disabled = false;
+            status.textContent = 'Foto siap dianalisis.';
+          };
+
+          input.addEventListener('change', () => {
+            clearResults();
+            if (input.files && input.files[0]) showFile(input.files[0]);
+            else {
+              previewPanel.hidden = true;
+              analyzeButton.disabled = true;
+              status.textContent = '';
+            }
+          });
+
+          const dropzone = document.getElementById('upload-dropzone');
+          ['dragenter', 'dragover'].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
+            event.preventDefault();
+            dropzone.classList.add('is-dragging');
+          }));
+          ['dragleave', 'drop'].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
+            event.preventDefault();
+            dropzone.classList.remove('is-dragging');
+          }));
+          dropzone.addEventListener('drop', (event) => {
+            const file = event.dataTransfer && event.dataTransfer.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+              status.textContent = 'Pilih berkas gambar JPG, PNG, atau WEBP.';
+              return;
+            }
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+
+          clearButton.addEventListener('click', () => {
+            input.value = '';
+            previewPanel.hidden = true;
+            preview.removeAttribute('src');
+            filename.textContent = '';
+            analyzeButton.disabled = true;
+            status.textContent = 'Foto dihapus. Pilih foto untuk memulai analisis baru.';
+            clearResults();
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+            input.focus();
+          });
+
+          form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!input.files || !input.files[0]) {
+              status.textContent = 'Pilih satu foto daun terlebih dahulu.';
+              input.focus();
+              return;
+            }
+            analyzeButton.disabled = true;
+            analyzeButton.setAttribute('aria-busy', 'true');
+            analyzeLabel.textContent = 'Sedang menganalisis…';
+            spinner.hidden = false;
+            status.textContent = 'Foto sedang dianalisis oleh model lokal. Mohon tunggu.';
+            try {
+              const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+              const html = await response.text();
+              const parsed = new DOMParser().parseFromString(html, 'text/html');
+              const nextResults = parsed.getElementById('results-region');
+              if (!response.ok || !nextResults) throw new Error('Hasil analisis belum dapat ditampilkan. Coba lagi.');
+              results.innerHTML = nextResults.innerHTML;
+              status.textContent = 'Analisis selesai. Pilih foto lain untuk memulai pemeriksaan baru.';
+              input.value = '';
+              results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } catch (error) {
+              status.textContent = error.message || 'Koneksi ke model terputus. Coba lagi.';
+              analyzeButton.disabled = false;
+            } finally {
+              analyzeButton.removeAttribute('aria-busy');
+              analyzeLabel.textContent = 'Analisis foto';
+              spinner.hidden = true;
+            }
+          });
+        })();
+        """),
     )
