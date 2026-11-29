@@ -6,7 +6,7 @@ DISPLAY_NAMES = {
     "early": "Hawar awal",
     "late": "Hawar lanjut",
     "mold": "Kapang daun",
-    "unknown": "Bukan daun tomat / unknown",
+    "unknown": "Di luar empat kelas target (Unknown)",
 }
 
 
@@ -61,11 +61,11 @@ def result_section(result: dict | None, error: str | None):
                 ),
                 Div(
                     Div(
-                        H3("Kemungkinan di luar cakupan"),
+                        H3("Di luar kelas target"),
                         P(result["top_name"], cls="result-subtitle"),
                     ),
                     Div(
-                        P(Strong("Skor unknown"), cls="confidence-label"),
+                        P(Strong("Skor kelas Unknown"), cls="confidence-label"),
                         P(f"{confidence:.1f}%", cls="confidence-value"),
                         Progress(
                             value=confidence / 100,
@@ -77,8 +77,9 @@ def result_section(result: dict | None, error: str | None):
                     cls="result-summary",
                 ),
                 P(
-                    "Kelas unknown mendapat skor tertinggi. Coba foto satu daun "
-                    "tomat yang terlihat jelas.",
+                    "Model memilih kelas Unknown karena gambar ini paling tidak "
+                    "sesuai dengan empat kelas target. Ini bukan jaminan bahwa "
+                    "semua gambar di luar cakupan akan tertolak.",
                     cls="result-message",
                 ),
                 Details(
@@ -140,12 +141,21 @@ def result_section(result: dict | None, error: str | None):
 def page(result: dict | None = None, error: str | None = None, model_info: dict | None = None):
     model_info = model_info or {}
     class_keys = model_info.get("classes", [])
+    supports_unknown = bool(model_info.get("supports_unknown"))
+    target_class_count = len(class_keys) - int(supports_unknown)
+    model_status = (
+        f"Model lokal · {target_class_count} kelas + Unknown"
+        if supports_unknown
+        else f"Model lokal · {target_class_count} kelas tanpa Unknown"
+    )
     scope_message = (
-        "Model memiliki kelas unknown untuk menolak gambar di luar cakupan, tetapi "
-        "penolakan tetap bergantung pada data dan hasil evaluasi."
-        if model_info.get("supports_unknown")
-        else "Model saat ini belum memiliki kelas unknown; penolakan non-daun masih "
-        "menggunakan filter heuristik."
+        "Kelas Unknown menampung contoh di luar empat kelas target. Model dapat "
+        "menolak sebagian gambar asing, tetapi tidak menjamin semua tanaman atau "
+        "objek di luar cakupan akan dikenali sebagai Unknown."
+        if supports_unknown
+        else "Model ini hanya dilatih untuk empat kelas daun tomat. Gambar di luar "
+        "cakupan tetap dapat dipaksa menjadi salah satu kelas; skor rendah hanya "
+        "menandai prediksi yang perlu diperiksa ulang."
     )
     return (
         Title("PlantDoc AI — Pemeriksaan Daun Tomat"),
@@ -188,7 +198,7 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                 ),
                 P(
                     Span(cls="status-dot", aria_hidden="true"),
-                    "Model berjalan lokal",
+                    model_status,
                     cls="model-status",
                 ),
                 cls="container header-inner",
@@ -198,8 +208,8 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
             Section(
                 H1("Periksa kondisi daun tomat."),
                 P(
-                    "Unggah satu foto daun untuk memperoleh prediksi kelas dan skor "
-                    "keyakinan model."
+                    "Unggah satu foto daun tomat untuk memperoleh prediksi kelas "
+                    "dan skor keyakinan model."
                 ),
                 cls="intro",
             ),
@@ -258,7 +268,7 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                         cls="tip-list",
                     ),
                     Hr(),
-                    H3(f"{len(class_keys)} kelas yang dikenali"),
+                    H3("Label keluaran model"),
                     Ul(*(Li(DISPLAY_NAMES.get(key, key)) for key in class_keys), cls="class-list"),
                     P(scope_message, cls="scope-note"),
                     cls="guidance",

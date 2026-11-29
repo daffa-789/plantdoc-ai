@@ -10,6 +10,8 @@ kaggle.json
 *.tflite
 *.onnx
 artifacts/
+plantdoc/
+plantdoc_unknow/
 .env
 *.log
 .sesskey

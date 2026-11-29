@@ -27,8 +27,25 @@ python main.py
 
 Open `http://127.0.0.1:5000`.
 
-## Unknown class
+## Model variants
 
-The Colab notebook trains five classes: four tomato conditions plus `unknown`. Unknown examples combine out-of-scope PlantVillage images with CIFAR-10 non-plant objects. After training, copy the exported `model.tflite` and `labels.json` into `artifacts/models/`.
+Two Colab notebooks produce compatible LiteRT exports:
 
-The backend reads `labels.json` at startup. When `unknown` is present, a top-1 unknown prediction is rejected and `POST /predict` returns HTTP 422. The currently committed four-class model still uses the legacy green-pixel heuristic until it is replaced by the five-class export.
+- `plantdoc_unknow/` contains the five-class model: four tomato target classes plus `unknown`. Unknown combines other PlantVillage labels and CIFAR-10 non-plant examples. It can reject examples resembling that training class, but it cannot guarantee rejection of every unfamiliar image.
+- `plantdoc/` is reserved for the four-class model without `unknown`. It always predicts one of the four tomato classes. Low confidence is shown as uncertain; it is not an out-of-scope detector.
+
+The web app reads `model.tflite` and `labels.json` from one model directory at startup. To use a variant directly from the project folder in PowerShell, set the directory before starting the app:
+
+```powershell
+$env:PLANTDOC_MODEL_DIR = ".\plantdoc_unknow"
+python main.py
+```
+
+For the four-class export, use:
+
+```powershell
+$env:PLANTDOC_MODEL_DIR = ".\plantdoc"
+python main.py
+```
+
+If the setting is omitted, the app uses `artifacts/models/`. Keep each model's `model.tflite` and `labels.json` together. The interface detects whether `unknown` is present and updates its class list, status, and scope explanation. The four-class app no longer uses a green-pixel heuristic to decide whether an image is a leaf.

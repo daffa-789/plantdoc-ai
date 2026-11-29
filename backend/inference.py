@@ -14,7 +14,7 @@ CLASS_NAMES = {
     "early": "Tomato — Early Blight",
     "late": "Tomato — Late Blight",
     "mold": "Tomato — Leaf Mold",
-    "unknown": "Unknown — Bukan daun tomat",
+    "unknown": "Unknown — Di luar empat kelas target",
 }
 
 
@@ -51,24 +51,12 @@ class PlantDocModel:
             "output_shape": self.output_shape,
             "confidence_threshold": CONFIDENCE_THRESHOLD,
             "supports_unknown": self.supports_unknown,
-            "rejection_mode": "learned_unknown" if self.supports_unknown else "green_heuristic",
+            "rejection_mode": "learned_unknown" if self.supports_unknown else "confidence_only",
         }
 
     def predict_image(self, image: Image.Image) -> tuple[dict | None, dict | None]:
         image = image.convert("RGB").resize((self.input_width, self.input_height))
         pixels = np.asarray(image, dtype=np.float32)
-
-        if not self.supports_unknown:
-            green_mask = (
-                (pixels[:, :, 1] > pixels[:, :, 0] * 1.08)
-                & (pixels[:, :, 1] > pixels[:, :, 2] * 1.08)
-                & (pixels[:, :, 1] > 55)
-            )
-            if float(np.mean(green_mask)) < 0.08:
-                return None, {
-                    "code": "NOT_A_LEAF",
-                    "message": "Gambar tidak terdeteksi sebagai daun tanaman.",
-                }
 
         with self.interpreter_lock:
             self.interpreter.set_tensor(self.input_index, np.expand_dims(pixels, axis=0))

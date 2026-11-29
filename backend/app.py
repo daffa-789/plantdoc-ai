@@ -72,7 +72,7 @@ async def predict_api(request: Request):
             content={
                 "error": {
                     "code": result["rejection_code"],
-                    "message": "Gambar tidak terdeteksi sebagai daun tomat.",
+                    "message": "Model mengelompokkan gambar di luar empat kelas target.",
                 },
                 "result": result,
             },
