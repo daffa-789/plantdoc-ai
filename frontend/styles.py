@@ -162,8 +162,9 @@ p {
 
 .workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 19rem;
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 56rem;
+    margin-inline: auto;
     align-items: start;
 }
 

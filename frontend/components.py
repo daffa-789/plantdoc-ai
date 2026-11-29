@@ -156,15 +156,6 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
         if supports_unknown
         else f"Model lokal · {target_class_count} kelas tanpa Unknown"
     )
-    scope_message = (
-        "Kelas Unknown menampung contoh di luar empat kelas target. Model dapat "
-        "menolak sebagian gambar asing, tetapi tidak menjamin semua tanaman atau "
-        "objek di luar cakupan akan dikenali sebagai Unknown."
-        if supports_unknown
-        else "Model ini hanya dilatih untuk empat kelas daun tomat. Gambar di luar "
-        "cakupan tetap dapat dipaksa menjadi salah satu kelas; skor rendah hanya "
-        "menandai prediksi yang perlu diperiksa ulang."
-    )
     return (
         Title("PlantDoc AI — Pemeriksaan Daun Tomat"),
         Meta(name="viewport", content="width=device-width, initial-scale=1"),
@@ -213,21 +204,11 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
             )
         ),
         Main(
-            Section(
-                H1("Periksa kondisi daun tomat."),
-                P(
-                    "Unggah satu foto daun tomat untuk memperoleh prediksi kelas "
-                    "dan skor keyakinan model."
-                ),
-                cls="intro",
-            ),
             Div(
                 Article(
                     H2("Unggah foto daun"),
-                    P("Gunakan foto yang jelas agar model memiliki cukup detail untuk dianalisis."),
                     Form(
                         Div(
-                            Label("Foto daun", For="leaf-photo"),
                             Label(
                                 Div(
                                     Span("Pilih atau jatuhkan foto daun tomat di sini", cls="upload-title"),
@@ -293,47 +274,11 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
                     ),
                     cls="panel",
                 ),
-                Aside(
-                    H2("Agar hasil lebih stabil"),
-                    Ul(
-                        Li(Strong("Satu daun utama"), P("Model menilai seluruh foto, bukan memotong atau menghitung daun otomatis.")),
-                        Li(Strong("Fokus tajam"), P("Detail permukaan daun harus terlihat.")),
-                        Li(Strong("Cahaya merata"), P("Hindari bayangan kuat dan cahaya dari belakang.")),
-                        cls="tip-list",
-                    ),
-                    Hr(),
-                    H3("Arti hasil model"),
-                    P(
-                        "Early blight dan late blight adalah dua penyakit berbeda, "
-                        "bukan urutan tahap awal dan tahap lanjut.",
-                        cls="class-guide-intro",
-                    ),
-                    Ul(
-                        *(
-                            Li(
-                                Strong(DISPLAY_NAMES.get(key, key)),
-                                P(CLASS_DESCRIPTIONS.get(key, "")),
-                                cls="class-guide-item",
-                            )
-                            for key in class_keys
-                        ),
-                        cls="class-list",
-                    ),
-                    P(scope_message, cls="scope-note"),
-                    cls="guidance",
-                ),
                 cls="workspace",
             ),
             Div(result_section(result, error), id="results-region"),
             cls="container",
             lang="id",
-        ),
-        Footer(
-            P(
-                "Gunakan hasil sebagai informasi awal, bukan pengganti pemeriksaan "
-                "ahli tanaman."
-            ),
-            cls="container disclaimer",
         ),
         Script("""
         (() => {
