@@ -6,7 +6,7 @@ configured_model_dir = os.environ.get("PLANTDOC_MODEL_DIR")
 ARTIFACTS_DIR = (
     Path(configured_model_dir).expanduser()
     if configured_model_dir
-    else ROOT / "artifacts" / "models"
+    else ROOT / "plantdoc_unknow"
 )
 if not ARTIFACTS_DIR.is_absolute():
     ARTIFACTS_DIR = ROOT / ARTIFACTS_DIR

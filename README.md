@@ -7,7 +7,8 @@ Local PlantVillage tomato leaf classifier built with MobileNetV2 transfer learni
 - `main.py` - localhost entry point
 - `backend/` - FastHTML routes, configuration, and LiteRT inference
 - `frontend/` - Python UI components and offline stylesheet
-- `artifacts/models/` - trained `model.tflite`, `best.keras`, and `labels.json`
+- `plantdoc_unknow/` - local five-class default model (`model.tflite` and `labels.json`)
+- `plantdoc/` - local four-class model without `unknown`
 - `notebooks/` - Colab training notebook
 - `docs/` - project documentation and presentation sources
 - `slides/` - rendered presentation assets
@@ -34,18 +35,11 @@ Two Colab notebooks produce compatible LiteRT exports:
 - `plantdoc_unknow/` contains the five-class model: four tomato target classes plus `unknown`. Unknown combines other PlantVillage labels and CIFAR-10 non-plant examples. It can reject examples resembling that training class, but it cannot guarantee rejection of every unfamiliar image.
 - `plantdoc/` is reserved for the four-class model without `unknown`. It always predicts one of the four tomato classes. Low confidence is shown as uncertain; it is not an out-of-scope detector.
 
-The web app reads `model.tflite` and `labels.json` from one model directory at startup. To use a variant directly from the project folder in PowerShell, set the directory before starting the app:
-
-```powershell
-$env:PLANTDOC_MODEL_DIR = ".\plantdoc_unknow"
-python main.py
-```
-
-For the four-class export, use:
+The web app defaults to the five-class model in `plantdoc_unknow/`. It reads `model.tflite` and `labels.json` from one model directory at startup. To use another model directory, set it before starting the app. For example, to switch to the four-class model in PowerShell:
 
 ```powershell
 $env:PLANTDOC_MODEL_DIR = ".\plantdoc"
 python main.py
 ```
 
-If the setting is omitted, the app uses `artifacts/models/`. Keep each model's `model.tflite` and `labels.json` together. The interface detects whether `unknown` is present and updates its class list, status, and scope explanation. The four-class app no longer uses a green-pixel heuristic to decide whether an image is a leaf.
+Keep each model's `model.tflite` and `labels.json` together. The interface detects whether `unknown` is present and updates its class list, status, and scope explanation. The four-class app no longer uses a green-pixel heuristic to decide whether an image is a leaf.
