@@ -14,5 +14,7 @@ plantdoc/
 plantdoc_unknow/
 plantdoc_external_test/
 .env
+key.env
+*.env
 *.log
 .sesskey

@@ -10,8 +10,10 @@ ARTIFACTS_DIR = (
 )
 if not ARTIFACTS_DIR.is_absolute():
     ARTIFACTS_DIR = ROOT / ARTIFACTS_DIR
+ONNX_PATH = ARTIFACTS_DIR / "model.onnx"
 TFLITE_PATH = ARTIFACTS_DIR / "model.tflite"
 LABELS_PATH = ARTIFACTS_DIR / "labels.json"
+MODEL_FORMAT = os.environ.get("PLANTDOC_MODEL_FORMAT", "auto").strip().lower()
 CONFIDENCE_THRESHOLD = 0.62
 HOST = "127.0.0.1"
 PORT = 5000
