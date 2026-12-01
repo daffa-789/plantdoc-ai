@@ -1,3 +1,4 @@
+import json
 from fasthtml.common import *
 
 
@@ -35,6 +36,118 @@ def score_items(result: dict):
             )
         )
     return items
+
+
+def localization_section(result: dict):
+    visuals = result.get("visuals") or {}
+    preview_url = visuals.get("preview_data_url")
+    if not preview_url:
+        return None
+
+    localization = result.get("localization") or {}
+    boxes = localization.get("boxes") or []
+    supported = bool(localization.get("supported"))
+    heatmap_url = visuals.get("heatmap_data_url")
+    top_key = result.get("top_key")
+    confidence = float(result.get("confidence", 0.0))
+    uncertain = bool(result.get("uncertain"))
+
+    overlays = [
+        Img(
+            src=preview_url,
+            alt="Foto daun yang dianalisis",
+            cls="localization-photo",
+        )
+    ]
+    if heatmap_url:
+        overlays.append(
+            Img(
+                src=heatmap_url,
+                alt="",
+                aria_hidden="true",
+                cls="localization-heatmap",
+            )
+        )
+
+    for idx, box in enumerate(boxes):
+        left_pct = float(box["norm_x1"]) * 100.0
+        top_pct = float(box["norm_y1"]) * 100.0
+        width_pct = (float(box["norm_x2"]) - float(box["norm_x1"])) * 100.0
+        height_pct = (float(box["norm_y2"]) - float(box["norm_y1"])) * 100.0
+        box_cls = "focus-box is-uncertain" if box.get("uncertain") else "focus-box is-disease"
+        label_cls = "focus-box-label"
+        if top_pct < 16.0:
+            label_cls += " is-inside"
+        if left_pct > 55.0:
+            label_cls += " is-right"
+        label_text = f"{box['label_name']} · {float(box['confidence']):.1f}%"
+        overlays.append(
+            Div(
+                Span(label_text, cls=label_cls),
+                cls=box_cls,
+                style=f"left:{left_pct:.3f}%;top:{top_pct:.3f}%;width:{width_pct:.3f}%;height:{height_pct:.3f}%;",
+                aria_label=f"Area fokus {idx + 1}: {label_text}",
+            )
+        )
+
+    if top_key == "healthy":
+        overlays.append(
+            Span(f"Daun sehat · {confidence:.1f}%", cls="healthy-photo-badge")
+        )
+
+    toolbar_items = []
+    if heatmap_url:
+        toolbar_items.append(
+            Label(
+                Input(type="checkbox", cls="heatmap-toggle-input"),
+                Span("Tampilkan peta panas (Grad-CAM)"),
+                cls="heatmap-toggle",
+            )
+        )
+    if boxes:
+        toolbar_items.append(
+            Button(
+                "Unduh gambar beranotasi",
+                type="button",
+                cls="text-button download-annotated-btn",
+            )
+        )
+
+    if boxes:
+        note_text = (
+            "Kotak menandai area fokus gejala pada foto menurut model (estimasi visual Grad-CAM, "
+            "bukan deteksi objek multi-penyakit independen)."
+        )
+        if uncertain:
+            note_text = (
+                "Skor model masih rendah; kotak hanya menunjukkan area yang paling memengaruhi prediksi sementara."
+            )
+    elif top_key == "healthy":
+        note_text = "Daun diprediksi sehat sehingga tidak ada area penyakit yang dikotaki."
+    elif supported:
+        note_text = "Tidak ada area gejala dominan yang melampaui ambang penandaan kotak."
+    else:
+        note_text = (
+            "Kotak lokasi gejala belum aktif pada model saat ini; gunakan model.onnx dual-output "
+            "untuk menampilkan kotak fokus dan peta panas."
+        )
+
+    children = [
+        Div(
+            Div(*overlays, cls="localization-frame"),
+            cls="localization-stage",
+        )
+    ]
+    if toolbar_items:
+        children.append(Div(*toolbar_items, cls="localization-toolbar"))
+    children.append(P(note_text, cls="localization-note"))
+
+    return Div(
+        *children,
+        cls="localization-section",
+        data_boxes=json.dumps(boxes),
+        data_top_key=str(top_key or ""),
+    )
 
 
 def result_section(result: dict | None, error: str | None):
@@ -134,6 +247,7 @@ def result_section(result: dict | None, error: str | None):
                 ),
                 cls="result-summary",
             ),
+            localization_section(result),
             P(message, cls="result-message"),
             Details(
                 Summary("Lihat skor semua kelas"),
@@ -146,16 +260,80 @@ def result_section(result: dict | None, error: str | None):
     )
 
 
-def page(result: dict | None = None, error: str | None = None, model_info: dict | None = None):
+def site_header(model_info: dict | None = None, active_path: str = "/"):
     model_info = model_info or {}
     class_keys = model_info.get("classes", [])
     supports_unknown = bool(model_info.get("supports_unknown"))
+    supports_localization = bool(model_info.get("supports_localization"))
     target_class_count = len(class_keys) - int(supports_unknown)
-    model_status = (
+    base_status = (
         f"Model lokal · {target_class_count} kelas + Unknown"
         if supports_unknown
         else f"Model lokal · {target_class_count} kelas tanpa Unknown"
     )
+    model_status = (
+        f"{base_status} · kotak fokus aktif"
+        if supports_localization
+        else base_status
+    )
+    return Header(
+        Div(
+            Nav(
+                A(
+                    Svg(
+                        Path(
+                            d="M19.5 4.5c-7.2.2-12.4 2.8-13.8 7.8-1 3.6 1.8 6.7 5.3 6.2 5-.7 7.6-6.1 8.5-14Z",
+                            fill="none",
+                            stroke="currentColor",
+                            stroke_width="1.8",
+                            stroke_linecap="round",
+                            stroke_linejoin="round",
+                        ),
+                        Path(
+                            d="M4 20c2.8-5.1 6.3-8.6 11-11.3",
+                            fill="none",
+                            stroke="currentColor",
+                            stroke_width="1.8",
+                            stroke_linecap="round",
+                            stroke_linejoin="round",
+                        ),
+                        viewBox="0 0 24 24",
+                        cls="brand-mark",
+                        aria_hidden="true",
+                    ),
+                    Strong("PlantDoc AI"),
+                    href="/",
+                    cls="brand",
+                ),
+                Div(
+                    A(
+                        "Pemeriksaan",
+                        href="/",
+                        cls="nav-link is-active" if active_path == "/" else "nav-link",
+                        aria_current="page" if active_path == "/" else None,
+                    ),
+                    A(
+                        "Perbandingan Model",
+                        href="/perbandingan",
+                        cls="nav-link is-active" if active_path == "/perbandingan" else "nav-link",
+                        aria_current="page" if active_path == "/perbandingan" else None,
+                    ),
+                    cls="nav-links",
+                ),
+                aria_label="Navigasi utama",
+                cls="site-nav",
+            ),
+            P(
+                Span(cls="status-dot", aria_hidden="true"),
+                model_status,
+                cls="model-status",
+            ),
+            cls="container header-inner",
+        )
+    )
+
+
+def page(result: dict | None = None, error: str | None = None, model_info: dict | None = None):
     return (
         Title("PlantDoc AI — Pemeriksaan Daun Tomat"),
         Meta(name="viewport", content="width=device-width, initial-scale=1"),
@@ -164,45 +342,7 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
             content="Pemeriksaan awal kondisi daun tomat dengan model PlantDoc yang berjalan lokal.",
         ),
         Meta(name="theme-color", content="#f4f6f1"),
-        Header(
-            Div(
-                Nav(
-                    A(
-                        Svg(
-                            Path(
-                                d="M19.5 4.5c-7.2.2-12.4 2.8-13.8 7.8-1 3.6 1.8 6.7 5.3 6.2 5-.7 7.6-6.1 8.5-14Z",
-                                fill="none",
-                                stroke="currentColor",
-                                stroke_width="1.8",
-                                stroke_linecap="round",
-                                stroke_linejoin="round",
-                            ),
-                            Path(
-                                d="M4 20c2.8-5.1 6.3-8.6 11-11.3",
-                                fill="none",
-                                stroke="currentColor",
-                                stroke_width="1.8",
-                                stroke_linecap="round",
-                                stroke_linejoin="round",
-                            ),
-                            viewBox="0 0 24 24",
-                            cls="brand-mark",
-                            aria_hidden="true",
-                        ),
-                        Strong("PlantDoc AI"),
-                        href="/",
-                        cls="brand",
-                    ),
-                    aria_label="Navigasi utama",
-                ),
-                P(
-                    Span(cls="status-dot", aria_hidden="true"),
-                    model_status,
-                    cls="model-status",
-                ),
-                cls="container header-inner",
-            )
-        ),
+        site_header(model_info=model_info, active_path="/"),
         Main(
             Div(
                 Article(
@@ -381,6 +521,87 @@ def page(result: dict | None = None, error: str | None = None, model_info: dict 
               analyzeLabel.textContent = 'Analisis foto';
               spinner.hidden = true;
             }
+          });
+
+          results.addEventListener('change', (event) => {
+            const toggle = event.target.closest('.heatmap-toggle-input');
+            if (!toggle) return;
+            const section = toggle.closest('.localization-section');
+            if (section) section.classList.toggle('show-heatmap', toggle.checked);
+          });
+
+          results.addEventListener('click', (event) => {
+            const btn = event.target.closest('.download-annotated-btn');
+            if (!btn) return;
+            const section = btn.closest('.localization-section');
+            const photo = section && section.querySelector('.localization-photo');
+            if (!section || !photo || !photo.naturalWidth) return;
+
+            const w = photo.naturalWidth;
+            const h = photo.naturalHeight;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(photo, 0, 0, w, h);
+
+            const heatmap = section.querySelector('.localization-heatmap');
+            const toggle = section.querySelector('.heatmap-toggle-input');
+            if (heatmap && toggle && toggle.checked) {
+              ctx.save();
+              ctx.globalAlpha = 0.65;
+              ctx.drawImage(heatmap, 0, 0, w, h);
+              ctx.restore();
+            }
+
+            let boxes = [];
+            try { boxes = JSON.parse(section.dataset.boxes || '[]'); } catch (_) {}
+            const scale = Math.max(0.65, Math.max(w, h) / 640);
+            const lineWidth = 3 * scale;
+            const fontSize = Math.round(14 * scale);
+            ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+            ctx.textBaseline = 'middle';
+
+            for (const box of boxes) {
+              const bx = box.norm_x1 * w;
+              const by = box.norm_y1 * h;
+              const bw = (box.norm_x2 - box.norm_x1) * w;
+              const bh = (box.norm_y2 - box.norm_y1) * h;
+              const color = box.uncertain ? '#b45309' : '#dc2626';
+
+              ctx.save();
+              ctx.lineWidth = lineWidth + 2 * scale;
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+              ctx.strokeRect(bx, by, bw, bh);
+              ctx.lineWidth = lineWidth;
+              ctx.strokeStyle = color;
+              ctx.fillStyle = box.uncertain ? 'rgba(180, 83, 9, 0.10)' : 'rgba(220, 38, 38, 0.10)';
+              ctx.fillRect(bx, by, bw, bh);
+              ctx.strokeRect(bx, by, bw, bh);
+
+              const label = `${box.label_name} · ${Number(box.confidence).toFixed(1)}%`;
+              const padX = 9 * scale;
+              const pillH = Math.round(25 * scale);
+              const pillW = Math.min(w - 8 * scale, ctx.measureText(label).width + padX * 2);
+              const pillX = Math.max(4 * scale, Math.min(bx, w - pillW - 4 * scale));
+              const pillY = by >= pillH + 6 * scale ? by - pillH - 2 * scale : by + 4 * scale;
+
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(pillX, pillY, pillW, pillH, 6 * scale);
+              else ctx.rect(pillX, pillY, pillW, pillH);
+              ctx.fill();
+
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(label, pillX + padX, pillY + pillH / 2 + 0.5);
+              ctx.restore();
+            }
+
+            const topKey = section.dataset.topKey || 'hasil';
+            const link = document.createElement('a');
+            link.download = `plantdoc-fokus-${topKey}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
           });
         })();
         """),

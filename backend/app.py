@@ -7,7 +7,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from backend.inference import model, read_image
-from frontend.components import page
+from frontend.comparison import comparison_page
+from frontend.components import page, site_header
 from frontend.styles import APP_CSS
 
 
@@ -25,6 +26,12 @@ def home():
     return page(model_info=model.metadata())
 
 
+@rt("/perbandingan", methods=["GET"])
+def comparison():
+    info = model.metadata()
+    return comparison_page(site_header(model_info=info, active_path="/perbandingan"), model_info=info)
+
+
 @rt("/analyze", methods=["POST"])
 async def analyze(request: Request):
     form = await request.form()
@@ -40,7 +47,7 @@ async def analyze(request: Request):
             model_info=model.metadata(),
         )
 
-    result, error = await asyncio.to_thread(model.predict_image, image)
+    result, error = await asyncio.to_thread(model.predict_image, image, True)
     if error:
         return page(error=error["message"], model_info=model.metadata())
     return page(result=result, model_info=model.metadata())
